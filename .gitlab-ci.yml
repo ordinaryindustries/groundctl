@@ -1,0 +1,12 @@
+stages:
+  - build
+
+build:
+  stage: build
+  image: golang:1.26.2-bookworm
+  script:
+    - go build -o groundctl .
+  artifacts:
+    paths:
+      - groundctl
+    expire_in: 1 week
