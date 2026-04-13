@@ -18,6 +18,7 @@ type model struct {
 	devices []simulator.Device
 	loading bool
 	err     error
+	cursor  int
 }
 
 func NewModel() model {
@@ -31,6 +32,13 @@ var (
 	runtimeStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
 	shutdownStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("196"))
 	bootedStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("82"))
+	panelStyle    = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			Padding(0, 1)
+
+	selectedStyle = lipgloss.NewStyle().
+			Background(lipgloss.Color("62")).
+			Bold(true)
 )
 
 func (m model) Init() tea.Cmd {
@@ -42,49 +50,66 @@ func fetchDevices() tea.Msg {
 	return devicesLoadedMsg{devices: devices, err: err}
 }
 
-func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (model model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case devicesLoadedMsg:
 		if msg.err != nil {
-			m.err = msg.err
+			model.err = msg.err
 		} else {
-			m.devices = msg.devices
+			model.devices = msg.devices
 		}
-		m.loading = false
-		return m, nil
+		model.loading = false
+		return model, nil
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "q", "ctrl+c":
-			return m, tea.Quit
+			return model, tea.Quit
+		case "up", "k":
+			if model.cursor > 0 {
+				model.cursor--
+			}
+		case "down", "j":
+			if model.cursor < len(model.devices)-1 {
+				model.cursor++
+			}
 		}
 	}
 
-	return m, nil
+	return model, nil
 }
 
-func (m model) View() tea.View {
-	if m.loading {
+func (model model) View() tea.View {
+	if model.loading {
 		return tea.NewView("Loading simulator...")
 	}
 
-	if m.err != nil {
-		return tea.NewView(fmt.Sprintf("Error: %v\n\nPress q to quit.", m.err))
+	if model.err != nil {
+		return tea.NewView(fmt.Sprintf("Error: %v\n\nPress q to quit.", model.err))
 	}
 
-	s := "Ground Control\n\n"
-	for _, d := range m.devices {
-		state := shutdownStyle.Render(d.State)
-		if d.State == "Booted" {
-			state = bootedStyle.Render(d.State)
+	list := ""
+	for i, device := range model.devices {
+		name := fmt.Sprintf("%s %s", device.Name, runtimeStyle.Render(strings.Join(device.Runtimes, ", ")))
+		if i == model.cursor {
+			list += selectedStyle.Render(name) + "\n"
+		} else {
+			list += name + "\n"
 		}
-		s += fmt.Sprintf(
-			"%s - %v - %s\n",
-			nameStyle.Render(d.Name),
-			runtimeStyle.Render(strings.Join(d.Runtimes, ", ")),
-			state,
-		)
 	}
-	s += "\nPress q to quit."
 
-	return tea.NewView(s)
+	selected := model.devices[model.cursor]
+	detail := fmt.Sprintf(
+		"Name: %s\nUDID: %s\nState: %s\nRuntime: %s\n",
+		selected.Name,
+		selected.UDID,
+		shutdownStyle.Render(selected.State),
+		strings.Join(selected.Runtimes, ", "),
+	)
+
+	// Render panels side by side
+	left := panelStyle.Width(40).Render(list)
+	right := panelStyle.Width(50).Render(detail)
+	layout := lipgloss.JoinHorizontal(lipgloss.Top, left, right)
+
+	return tea.NewView(layout + "\n\nPress q to quit.")
 }
