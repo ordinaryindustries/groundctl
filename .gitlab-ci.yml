@@ -16,6 +16,12 @@ format:
       fi
       echo "All files are formatted correctly."
 
+vet:
+  stage: lint
+  image: golang:1.26.2-bookworm
+  script:
+    - go vet ./...
+
 build:
   stage: build
   image: golang:1.26.2-bookworm
