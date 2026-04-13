@@ -8,7 +8,6 @@ import (
 	ui "gitlab.com/ordinaryindustries/groundctl/internal/ui"
 )
 
-
 func main() {
 	p := tea.NewProgram(ui.NewModel())
 	if _, err := p.Run(); err != nil {

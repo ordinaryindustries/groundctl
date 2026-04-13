@@ -7,13 +7,13 @@ import (
 )
 
 type Device struct {
-	UDID string `json:"udid"`
-	Name string `json:"name"`
-	State string `json:"state"`
-	IsAvailable bool `json:"isAvailable"`
+	UDID                string `json:"udid"`
+	Name                string `json:"name"`
+	State               string `json:"state"`
+	IsAvailable         bool   `json:"isAvailable"`
 	DeviceTypeIndicator string `json:"deviceTypeIdentifier"`
-	DataPath string `json:"dataPath"`
-	LogPath string `json:"logPath"`
+	DataPath            string `json:"dataPath"`
+	LogPath             string `json:"logPath"`
 }
 
 type deviceList struct {
