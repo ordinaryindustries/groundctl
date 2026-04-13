@@ -2,8 +2,10 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"gitlab.com/ordinaryindustries/groundctl/internal/simulator"
 )
 
@@ -23,6 +25,13 @@ func NewModel() model {
 		loading: true,
 	}
 }
+
+var (
+	nameStyle     = lipgloss.NewStyle().Bold(true)
+	runtimeStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
+	shutdownStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("196"))
+	bootedStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("82"))
+)
 
 func (m model) Init() tea.Cmd {
 	return fetchDevices
@@ -64,7 +73,16 @@ func (m model) View() tea.View {
 
 	s := "Ground Control\n\n"
 	for _, d := range m.devices {
-		s += fmt.Sprintf("%s - %s\n", d.Name, d.State)
+		state := shutdownStyle.Render(d.State)
+		if d.State == "Booted" {
+			state = bootedStyle.Render(d.State)
+		}
+		s += fmt.Sprintf(
+			"%s - %v - %s\n",
+			nameStyle.Render(d.Name),
+			runtimeStyle.Render(strings.Join(d.Runtimes, ", ")),
+			state,
+		)
 	}
 	s += "\nPress q to quit."
 
