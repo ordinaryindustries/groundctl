@@ -9,13 +9,13 @@ import (
 
 type devicesLoadedMsg struct {
 	devices []simulator.Device
-	err error
+	err     error
 }
 
 type model struct {
 	devices []simulator.Device
 	loading bool
-	err error
+	err     error
 }
 
 func NewModel() model {
@@ -49,7 +49,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 	}
-	
+
 	return m, nil
 }
 
@@ -64,7 +64,7 @@ func (m model) View() tea.View {
 
 	s := "Ground Control\n\n"
 	for _, d := range m.devices {
-		 s += fmt.Sprintf("%s - %s\n", d.Name, d.State)
+		s += fmt.Sprintf("%s - %s\n", d.Name, d.State)
 	}
 	s += "\nPress q to quit."
 
