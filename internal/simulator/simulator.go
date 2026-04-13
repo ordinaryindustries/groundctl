@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"sort"
 	"strings"
 )
 
@@ -69,6 +70,14 @@ func ListDevices() ([]Device, error) {
 	for _, d := range deviceMap {
 		devices = append(devices, *d)
 	}
+
+	sort.Slice(devices, func(i, j int) bool {
+		if devices[i].Name == devices[j].Name {
+			return devices[i].Runtimes[0] < devices[j].Runtimes[0]
+		}
+
+		return devices[i].Name < devices[j].Name
+	})
 
 	return devices, nil
 }
