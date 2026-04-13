@@ -1,5 +1,4 @@
 version: 2
-
 project_name: groundctl
 
 builds:
@@ -16,7 +15,32 @@ archives:
       - tar.gz
     name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
 
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^ci:"
+
 release:
   gitlab:
     owner: ordinaryindustries
     name: groundctl
+
+brews:
+  - name: groundctl
+    repository:
+      owner: ordinaryindustries
+      name: homebrew-tap
+      git:
+        url: git@gitlab.com:ordinaryindustries/homebrew-tap.git
+    commit_author:
+      name: goreleaserbot
+      email: bot@goreleaser.com
+    homepage: https://gitlab.com/ordinaryindustries/groundctl
+    description: A keyboard-driven TUI for managing Apple's iOS simulator fleet
+    license: MIT
