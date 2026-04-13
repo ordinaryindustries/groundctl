@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"strings"
 )
 
 type Device struct {
@@ -14,10 +15,30 @@ type Device struct {
 	DeviceTypeIndicator string `json:"deviceTypeIdentifier"`
 	DataPath            string `json:"dataPath"`
 	LogPath             string `json:"logPath"`
+	LastBootedAt        string `json:"lastBootedAt"`
+	Runtimes            []string
 }
 
 type deviceList struct {
 	Devices map[string][]Device `json:"devices"`
+}
+
+func parseRuntime(identifier string) string {
+	parts := strings.Split(identifier, ".")
+	if len(parts) == 0 {
+		return identifier
+	}
+
+	last := parts[len(parts)-1]
+	segments := strings.SplitN(last, "-", 2)
+	if len(segments) != 2 {
+		return identifier
+	}
+
+	platform := segments[0]
+	version := strings.ReplaceAll(segments[1], "-", ".")
+
+	return fmt.Sprintf("%s %s", platform, version)
 }
 
 func ListDevices() ([]Device, error) {
@@ -31,9 +52,22 @@ func ListDevices() ([]Device, error) {
 		return nil, fmt.Errorf("failed to parse simctl output: %w", err)
 	}
 
+	deviceMap := map[string]*Device{}
+	for runtime, d := range list.Devices {
+		for _, device := range d {
+			if existing, ok := deviceMap[device.UDID]; ok {
+				existing.Runtimes = append(existing.Runtimes, parseRuntime(runtime))
+			} else {
+				d := device
+				d.Runtimes = []string{parseRuntime(runtime)}
+				deviceMap[device.UDID] = &d
+			}
+		}
+	}
+
 	var devices []Device
-	for _, d := range list.Devices {
-		devices = append(devices, d...)
+	for _, d := range deviceMap {
+		devices = append(devices, *d)
 	}
 
 	return devices, nil
