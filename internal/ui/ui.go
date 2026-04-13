@@ -14,11 +14,20 @@ type devicesLoadedMsg struct {
 	err     error
 }
 
+type tab int
+
+const (
+	tabDetails tab = iota
+	tabLogs
+	tabApps
+)
+
 type model struct {
 	devices []simulator.Device
 	loading bool
 	err     error
 	cursor  int
+	tab     tab
 }
 
 func NewModel() model {
@@ -72,6 +81,8 @@ func (model model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if model.cursor < len(model.devices)-1 {
 				model.cursor++
 			}
+		case "tab":
+			model.tab = (model.tab + 1) % 3
 		}
 	}
 
@@ -89,7 +100,7 @@ func (model model) View() tea.View {
 
 	list := ""
 	for i, device := range model.devices {
-		name := fmt.Sprintf("%s %s", device.Name, runtimeStyle.Render(strings.Join(device.Runtimes, ", ")))
+		name := fmt.Sprintf("%s %s", nameStyle.Render(device.Name), runtimeStyle.Render(strings.Join(device.Runtimes, ", ")))
 		if i == model.cursor {
 			list += selectedStyle.Render(name) + "\n"
 		} else {
@@ -98,18 +109,44 @@ func (model model) View() tea.View {
 	}
 
 	selected := model.devices[model.cursor]
-	detail := fmt.Sprintf(
-		"Name: %s\nUDID: %s\nState: %s\nRuntime: %s\n",
-		selected.Name,
-		selected.UDID,
-		shutdownStyle.Render(selected.State),
-		strings.Join(selected.Runtimes, ", "),
-	)
 
-	// Render panels side by side
-	left := panelStyle.Width(40).Render(list)
+	tabs := []string{"Details", "Logs", "Apps"}
+	tabBar := ""
+	for i, t := range tabs {
+		if tab(i) == model.tab {
+			tabBar += selectedStyle.Render(" " + t + " ")
+		} else {
+			tabBar += " " + t + " "
+		}
+	}
+
+	var content string
+	switch model.tab {
+	case tabDetails:
+		content = fmt.Sprintf(
+			"Name: %s\nUDID: %s\nState: %s\nRuntime: %s\n",
+			selected.Name,
+			selected.UDID,
+			selected.State,
+			strings.Join(selected.Runtimes, ", "),
+		)
+	case tabLogs:
+		content = "Logs coming soon..."
+	case tabApps:
+		content = "Apps coming soon..."
+	}
+
+	detail := tabBar + "\n\n" + content
+
+	title := nameStyle.PaddingRight(2).Render("GROUNDCTL")
+	version := runtimeStyle.Render("v0.0.1")
+	titlePanel := panelStyle.Width(100).Render(lipgloss.JoinHorizontal(lipgloss.Center, title, version))
+
+	left := panelStyle.Width(50).Render(list)
 	right := panelStyle.Width(50).Render(detail)
-	layout := lipgloss.JoinHorizontal(lipgloss.Top, left, right)
+	bodyPanel := lipgloss.JoinHorizontal(lipgloss.Top, left, right)
+
+	layout := lipgloss.JoinVertical(lipgloss.Top, titlePanel, bodyPanel)
 
 	return tea.NewView(layout + "\n\nPress q to quit.")
 }
