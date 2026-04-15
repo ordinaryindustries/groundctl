@@ -1,3 +1,6 @@
+// Package simulator provides an interface for interacting with Apple's
+// simulator devices via the simctl command line tool. It handles device
+// discovery, runtime parsing, and state management.
 package simulator
 
 import (
@@ -8,6 +11,8 @@ import (
 	"strings"
 )
 
+// Device represents a single Apple simulator device.
+// This mostly aligns with the JSON structure returned from simctl.
 type Device struct {
 	UDID                string `json:"udid"`
 	Name                string `json:"name"`
@@ -20,10 +25,12 @@ type Device struct {
 	Runtimes            []string
 }
 
+// deviceList represents a collection of Devices as returned by simctl.
 type deviceList struct {
 	Devices map[string][]Device `json:"devices"`
 }
 
+// parseRuntime parses a Device identifier isolating and returning the embedded runtime.
 func parseRuntime(identifier string) string {
 	parts := strings.Split(identifier, ".")
 	if len(parts) == 0 {
@@ -42,15 +49,16 @@ func parseRuntime(identifier string) string {
 	return fmt.Sprintf("%s %s", platform, version)
 }
 
-func ListDevices() ([]Device, error) {
+// FetchDevices retrieves simulator device data from the system and returns it as a sorted slice of Devices.
+func FetchDevices() ([]Device, error) {
 	out, err := exec.Command("xcrun", "simctl", "list", "devices", "--json").Output()
 	if err != nil {
-		return nil, fmt.Errorf("failed to run simctl: %w", err)
+		return nil, fmt.Errorf("Failed to run simctl: %w", err)
 	}
 
 	var list deviceList
 	if err := json.Unmarshal(out, &list); err != nil {
-		return nil, fmt.Errorf("failed to parse simctl output: %w", err)
+		return nil, fmt.Errorf("Failed to parse simctl output: %w", err)
 	}
 
 	deviceMap := map[string]*Device{}
