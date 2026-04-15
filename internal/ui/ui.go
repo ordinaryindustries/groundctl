@@ -1,3 +1,5 @@
+// Package ui manages the models, views, and IO including
+// device list rendering, detail panels, and navigation.
 package ui
 
 import (
@@ -10,19 +12,26 @@ import (
 	"gitlab.com/ordinaryindustries/groundctl/internal/simulator"
 )
 
+// devicesLoadedMsg is sent when the device list has been loaded from simctl.
+// It contains either a slice of Devices or an error if the fetch failed.
 type devicesLoadedMsg struct {
 	devices []simulator.Device
 	err     error
 }
 
+// tab represents the currently active tab in the detail view
 type tab int
 
 const (
+	// tabDetails shows the device details tab
 	tabDetails tab = iota
+	// tabLogs shows the device logs
 	tabLogs
+	// tabApps shows the installed apps on the device
 	tabApps
 )
 
+// model represents the data model that drives the UI
 type model struct {
 	devices []simulator.Device
 	loading bool
@@ -31,43 +40,52 @@ type model struct {
 	tab     tab
 }
 
+// NewModel returns a new model with an intitial state
 func NewModel() model {
 	return model{
 		loading: true,
 	}
 }
 
+// Styles used for rendering the UI.
 var (
-	nameStyle     = lipgloss.NewStyle().Bold(true)
-	runtimeStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
-	shutdownStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("196"))
-	bootedStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("82"))
-	panelStyle    = lipgloss.NewStyle().
+	nameStyle     = lipgloss.NewStyle().Bold(true)                        // device name in the device list
+	runtimeStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("240")) // runtime name in the device list
+	shutdownStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("196")) // device shutdown status
+	bootedStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("82"))  // device booted status
+	panelStyle    = lipgloss.NewStyle().                                  // panel styling
 			Border(lipgloss.RoundedBorder()).
 			Padding(0, 1)
 
-	selectedStyle = lipgloss.NewStyle().
+	selectedStyle = lipgloss.NewStyle(). // selected item
 			Background(lipgloss.Color("62")).
 			Bold(true)
 )
 
+// tickMsg is sent on a recurring interval to trigger a device list refresh
 type tickMsg time.Time
 
+// tickCmd returns a command that fires a tickMsg on an interval
+// triggering a device list refresh
 func tickCmd() tea.Cmd {
 	return tea.Tick(5*time.Second, func(t time.Time) tea.Msg {
 		return tickMsg(t)
 	})
 }
 
+// Init starts the initial device fetch and begins the refresh ticker
 func (m model) Init() tea.Cmd {
 	return tea.Batch(fetchDevices, tickCmd())
 }
 
+// fetchDevices is called on an interval to periodically refresh the
+// device list. It turns a devicesLoadedMsg to signal the UI to update.
 func fetchDevices() tea.Msg {
-	devices, err := simulator.ListDevices()
+	devices, err := simulator.FetchDevices()
 	return devicesLoadedMsg{devices: devices, err: err}
 }
 
+// Update updates the app model based on messages triggered
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case devicesLoadedMsg:
@@ -100,6 +118,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// stateGlyph parses the device's boot state and displays the appropriate
+// glyph
 func stateGlyph(state string) string {
 	switch state {
 	case "Booted":
@@ -111,6 +131,7 @@ func stateGlyph(state string) string {
 	}
 }
 
+// View draws the UI based on the latest state
 func (m model) View() tea.View {
 	if m.loading {
 		return tea.NewView("Loading simulator...")
