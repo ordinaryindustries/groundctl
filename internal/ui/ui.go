@@ -56,6 +56,7 @@ var (
 	panelStyle    = lipgloss.NewStyle().                                  // panel styling
 			Border(lipgloss.RoundedBorder()).
 			Padding(0, 1)
+	titleStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("15")).Background(lipgloss.Color("99"))
 
 	selectedStyle = lipgloss.NewStyle(). // selected item
 			Background(lipgloss.Color("62")).
@@ -181,9 +182,11 @@ func (m model) View() tea.View {
 
 	detail := tabBar + "\n\n" + content
 
-	title := nameStyle.PaddingRight(2).Render("GROUNDCTL")
-	version := runtimeStyle.Render("v0.0.1")
-	titlePanel := panelStyle.Width(100).Render(lipgloss.JoinHorizontal(lipgloss.Center, title, version))
+	title := titleStyle.PaddingRight(2).Render("GROUNDCTL")
+	version := titleStyle.Render("v0.0.1")
+	titlePanel := titleStyle.Width(100).Padding(0, 1).Render(
+		lipgloss.JoinHorizontal(lipgloss.Center, title, version),
+	)
 
 	left := panelStyle.Width(50).Render(list)
 	right := panelStyle.Width(50).Render(detail)
