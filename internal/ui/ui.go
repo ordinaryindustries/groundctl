@@ -38,6 +38,8 @@ type model struct {
 	err     error
 	cursor  int
 	tab     tab
+	width   int
+	height  int
 }
 
 // NewModel returns a new model with an intitial state
@@ -114,6 +116,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tickMsg:
 		return m, tea.Batch(fetchDevices, tickCmd())
+
+	case tea.WindowSizeMsg:
+		m.width = msg.Width
+		m.height = msg.Height
+		return m, nil
 	}
 
 	return m, nil
@@ -134,6 +141,10 @@ func stateGlyph(state string) string {
 
 // View draws the UI based on the latest state
 func (m model) View() tea.View {
+	if m.width == 0 {
+		return tea.NewView("Loading...")
+	}
+
 	if m.loading {
 		return tea.NewView("Loading simulator...")
 	}
@@ -184,13 +195,13 @@ func (m model) View() tea.View {
 
 	title := titleStyle.PaddingRight(2).Render("GROUNDCTL")
 	version := titleStyle.Render("v0.0.1")
-	titlePanel := titleStyle.Width(100).Padding(0, 1).Render(
+	titlePanel := titleStyle.Width(m.width).Padding(0, 1).Render(
 		lipgloss.JoinHorizontal(lipgloss.Center, title, version),
 	)
 
-	left := panelStyle.Width(50).Render(list)
-	right := panelStyle.Width(50).Render(detail)
-	bodyPanel := lipgloss.JoinHorizontal(lipgloss.Top, left, right)
+	left := panelStyle.Width(m.width).Render(list)
+	right := panelStyle.Width(m.width).Render(detail)
+	bodyPanel := lipgloss.JoinVertical(lipgloss.Top, left, right)
 
 	layout := lipgloss.JoinVertical(lipgloss.Top, titlePanel, bodyPanel)
 
