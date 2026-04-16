@@ -101,7 +101,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.KeyPressMsg:
 		switch msg.String() {
-		case "q", "ctrl+c":
+		case "ctrl+c":
 			return m, tea.Quit
 		case "up", "k":
 			if m.cursor > 0 {
@@ -205,5 +205,7 @@ func (m model) View() tea.View {
 
 	layout := lipgloss.JoinVertical(lipgloss.Top, titlePanel, bodyPanel)
 
-	return tea.NewView(layout + "\n\nPress q to quit.")
+	v := tea.NewView(layout)
+	v.AltScreen = true
+	return v
 }
