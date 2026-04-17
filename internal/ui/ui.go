@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"gitlab.com/ordinaryindustries/groundctl/internal/simulator"
@@ -33,29 +34,60 @@ const (
 
 // model represents the data model that drives the UI
 type model struct {
-	devices []simulator.Device
-	loading bool
-	err     error
-	cursor  int
-	tab     tab
-	width   int
-	height  int
+	ready  bool
+	err    error
+	tab    tab
+	width  int
+	height int
+	list   list.Model
 }
 
 // NewModel returns a new model with an intitial state
 func NewModel() model {
+	delegate := list.NewDefaultDelegate()
+	delegate.SetHeight(1)
+	delegate.SetSpacing(0)
+	delegate.ShowDescription = false
+	delegate.Styles.SelectedTitle = lipgloss.NewStyle().
+		Background(lipgloss.Color("62")).
+		Foreground(lipgloss.Color("15")).
+		Bold(true)
+	delegate.Styles.SelectedDesc = lipgloss.NewStyle().
+		Background(lipgloss.Color("62")).
+		Foreground(lipgloss.Color("240"))
+	delegate.Styles.NormalTitle = lipgloss.NewStyle().
+		Foreground(lipgloss.Color("255"))
+	delegate.Styles.NormalDesc = lipgloss.NewStyle().
+		Foreground(lipgloss.Color("240"))
+
+	l := list.New([]list.Item{}, delegate, 0, 0)
+	l.Title = "Devices"
+	l.Styles.Title = lipgloss.NewStyle().
+		Foreground(lipgloss.Color("99")).
+		Bold(true).
+		Padding(0, 0)
+	l.Styles.TitleBar = lipgloss.NewStyle().
+		Padding(0)
+
+	l.Styles.StatusBar = lipgloss.NewStyle().
+		Foreground(lipgloss.Color("240")).
+		Padding(0).
+		PaddingBottom(1)
+
+	l.Styles.HelpStyle = lipgloss.NewStyle().Padding(0).PaddingTop(1)
+
+	l.SetShowPagination(false)
+
 	return model{
-		loading: true,
+		list: l,
 	}
 }
 
 // Styles used for rendering the UI.
 var (
-	nameStyle     = lipgloss.NewStyle().Bold(true)                        // device name in the device list
-	runtimeStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("240")) // runtime name in the device list
-	shutdownStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("196")) // device shutdown status
-	bootedStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("82"))  // device booted status
-	panelStyle    = lipgloss.NewStyle().                                  // panel styling
+	nameStyle    = lipgloss.NewStyle().Bold(true)                        // device name in the device list
+	runtimeStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("240")) // runtime name in the device list
+	panelStyle   = lipgloss.NewStyle().                                  // panel styling
 			Border(lipgloss.RoundedBorder()).
 			Padding(0, 1)
 	titleStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("15")).Background(lipgloss.Color("99"))
@@ -90,80 +122,73 @@ func fetchDevices() tea.Msg {
 
 // Update updates the app model based on messages triggered
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var (
+		cmd  tea.Cmd
+		cmds []tea.Cmd
+	)
+
 	switch msg := msg.(type) {
-	case devicesLoadedMsg:
-		if msg.err != nil {
-			m.err = msg.err
-		} else {
-			m.devices = msg.devices
-		}
-		m.loading = false
-		return m, nil
 	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "ctrl+c":
 			return m, tea.Quit
-		case "up", "k":
-			if m.cursor > 0 {
-				m.cursor--
-			}
-		case "down", "j":
-			if m.cursor < len(m.devices)-1 {
-				m.cursor++
-			}
 		case "tab":
 			m.tab = (m.tab + 1) % 3
 		}
+	case devicesLoadedMsg:
+		if msg.err != nil {
+			m.err = msg.err
+		} else {
+			items := make([]list.Item, len(msg.devices))
+			for i, d := range msg.devices {
+				items[i] = d
+			}
+			m.list.SetItems(items)
+		}
 	case tickMsg:
-		return m, tea.Batch(fetchDevices, tickCmd())
-
+		cmds = append(cmds, tea.Batch(fetchDevices, tickCmd()))
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		return m, nil
+		m.list.SetSize(m.width, m.height/3)
+		m.ready = true
 	}
 
-	return m, nil
+	m.list, cmd = m.list.Update(msg)
+	cmds = append(cmds, cmd)
+
+	return m, tea.Batch(cmds...)
 }
 
-// stateGlyph parses the device's boot state and displays the appropriate
-// glyph
-func stateGlyph(state string) string {
-	switch state {
-	case "Booted":
-		return bootedStyle.Render("●")
-	case "Shutdown":
-		return shutdownStyle.Render("○")
-	default:
-		return runtimeStyle.Render("◌")
+// renderScrollbar renders a scrollbar. Go figure.
+func renderScrollbar(index, total, height int) string {
+	if total <= height {
+		return strings.Repeat(" \n", height)
 	}
+
+	thumbSize := max(1, height*height/total)
+	thumbPos := (index * (height - thumbSize)) / (total - 1)
+
+	bar := ""
+	for i := 0; i < height; i++ {
+		if i >= thumbPos && i < thumbPos+thumbSize {
+			bar += "█\n"
+		} else {
+			bar += "│\n"
+		}
+	}
+	return bar
 }
 
 // View draws the UI based on the latest state
 func (m model) View() tea.View {
-	if m.width == 0 {
-		return tea.NewView("Loading...")
-	}
-
-	if m.loading {
-		return tea.NewView("Loading simulator...")
+	if !m.ready {
+		return tea.NewView("Reticulating splines...")
 	}
 
 	if m.err != nil {
 		return tea.NewView(fmt.Sprintf("Error: %v\n\nPress q to quit.", m.err))
 	}
-
-	list := ""
-	for i, device := range m.devices {
-		name := fmt.Sprintf("%s %s %s", stateGlyph(device.State), nameStyle.Render(device.Name), runtimeStyle.Render(strings.Join(device.Runtimes, ", ")))
-		if i == m.cursor {
-			list += selectedStyle.Render(name) + "\n"
-		} else {
-			list += name + "\n"
-		}
-	}
-
-	selected := m.devices[m.cursor]
 
 	tabs := []string{"Details", "Logs", "Apps"}
 	tabBar := ""
@@ -175,23 +200,28 @@ func (m model) View() tea.View {
 		}
 	}
 
-	var content string
-	switch m.tab {
-	case tabDetails:
-		content = fmt.Sprintf(
-			"Name: %s\nUDID: %s\nState: %s\nRuntime: %s\n",
-			selected.Name,
-			selected.UDID,
-			selected.State,
-			strings.Join(selected.Runtimes, ", "),
-		)
-	case tabLogs:
-		content = "Logs coming soon..."
-	case tabApps:
-		content = "Apps coming soon..."
-	}
+	var detail string
+	if item := m.list.SelectedItem(); item != nil {
+		selected := item.(simulator.Device)
+		var content string
 
-	detail := tabBar + "\n\n" + content
+		switch m.tab {
+		case tabDetails:
+			content = fmt.Sprintf(
+				"Name: %s\nUDID: %s\nState: %s\nRuntime: %s\n",
+				selected.Name,
+				selected.UDID,
+				selected.State,
+				strings.Join(selected.Runtimes, ", "),
+			)
+		case tabLogs:
+			content = "Logs coming soon..."
+		case tabApps:
+			content = "Apps coming soon..."
+		}
+
+		detail = tabBar + "\n\n" + content
+	}
 
 	title := titleStyle.PaddingRight(2).Render("GROUNDCTL")
 	version := titleStyle.Render("v0.0.1")
@@ -199,11 +229,24 @@ func (m model) View() tea.View {
 		lipgloss.JoinHorizontal(lipgloss.Center, title, version),
 	)
 
-	left := panelStyle.Width(m.width).Render(list)
-	right := panelStyle.Width(m.width).Render(detail)
-	bodyPanel := lipgloss.JoinVertical(lipgloss.Top, left, right)
+	scrollbar := renderScrollbar(
+		m.list.Index(),
+		len(m.list.Items()),
+		m.height/3,
+	)
+	listView := m.list.View()
+	spacer := strings.Repeat(" ", m.width-lipgloss.Width(listView)-lipgloss.Width(scrollbar)-4)
+	topContent := lipgloss.JoinHorizontal(
+		lipgloss.Top,
+		listView,
+		spacer,
+		scrollbar,
+	)
+	top := panelStyle.Width(m.width).Render(topContent)
+	bottom := panelStyle.Width(m.width).Render(detail)
+	bodyPanel := lipgloss.JoinVertical(lipgloss.Left, top, bottom)
 
-	layout := lipgloss.JoinVertical(lipgloss.Top, titlePanel, bodyPanel)
+	layout := lipgloss.JoinVertical(lipgloss.Left, titlePanel, bodyPanel)
 
 	v := tea.NewView(layout)
 	v.AltScreen = true

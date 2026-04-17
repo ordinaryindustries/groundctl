@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"sort"
 	"strings"
+
+	"charm.land/lipgloss/v2"
 )
 
 // Device represents a single Apple simulator device.
@@ -23,6 +25,37 @@ type Device struct {
 	LogPath             string `json:"logPath"`
 	LastBootedAt        string `json:"lastBootedAt"`
 	Runtimes            []string
+}
+
+func (d Device) Title() string {
+	runtimes := strings.Join(d.Runtimes, ", ")
+	return fmt.Sprintf("%s %s %s", StateGlyph(d.State), d.Name, runtimes)
+}
+
+func (d Device) Description() string {
+	return ""
+}
+
+func (d Device) FilterValue() string {
+	return d.Name
+}
+
+var (
+	shutdownStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("196")) // device shutdown status
+	bootedStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("82"))  // device booted status
+)
+
+// stateGlyph parses the device's boot state and displays the appropriate
+// glyph
+func StateGlyph(state string) string {
+	switch state {
+	case "Booted":
+		return bootedStyle.Render("●")
+	case "Shutdown":
+		return shutdownStyle.Render("○")
+	default:
+		return shutdownStyle.Render("◌")
+	}
 }
 
 // deviceList represents a collection of Devices as returned by simctl.
